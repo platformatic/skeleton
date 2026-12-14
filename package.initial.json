@@ -16,10 +16,15 @@
   "private": false,
   "files": ["dist", "LICENSE", "README.md"],
   "type": "module",
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "types": "./dist/index.d.ts",
   "devDependencies": {},
   "engines": {
-    "node": ">= 22.19.0"
+    "node": ">=24.20.0"
   }
 }

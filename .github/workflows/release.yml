@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'The version number to tag and release'
+        description: 'Version number or patch, minor, major'
         required: true
         type: string
       prerelease:
@@ -13,34 +13,37 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release-npm:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: main
     permissions:
       id-token: write
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: latest
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Use supported Node.js Version
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: '24.20.0'
           registry-url: 'https://registry.npmjs.org'
-      - name: Restore cached dependencies
-        uses: actions/cache@v3
-        with:
-          path: ~/.pnpm-store
-          key: node-modules-${{ hashFiles('package.json') }}
+          package-manager-cache: false
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
       - name: Bump Version
-        run: node scripts/bump-version.ts "${{ inputs.version }}" "${{ github.actor }}"
+        id: bump
+        run: |
+          node scripts/bump-version.ts "${{ inputs.version }}" "${{ github.actor }}"
+          version=$(node -p "require('./package.json').version")
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
         env:
           GITHUB_ACTIONS: 'true'
       - name: Push changes
@@ -53,4 +56,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          pnpx @matteo.collina/release-notes -t v${{ inputs.version }} -o platformatic -r skeleton ${{ github.event.inputs.prerelease == 'true' && '-p' || '' }} -c ${{ github.ref }}
+          pnpx @matteo.collina/release-notes -t v${{ steps.bump.outputs.version }} -o platformatic -r skeleton ${{ github.event.inputs.prerelease == 'true' && '-p' || '' }} -c "$(git rev-parse HEAD)"
